@@ -1,0 +1,23 @@
+name: probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pre-cleanup resources
+        run: |
+          nproc
+          free -h
+          df -h /
+          sudo du -sh /usr/local/lib/android /usr/local/.ghcup /usr/lib/jvm /usr/lib/google-cloud-sdk /usr/lib/dotnet /usr/share/swift /opt/hostedtoolcache /usr/local/share/boost 2>/dev/null || true
+      - name: Cleanup
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /usr/lib/jvm /usr/lib/google-cloud-sdk /usr/lib/dotnet /usr/share/swift /opt/hostedtoolcache /usr/local/share/boost 2>/dev/null || true
+          df -h /
+      - name: Arch container test
+        run: |
+          docker pull -q archlinux:base-devel
+          docker run --rm archlinux:base-devel bash -lc 'pacman -Syu --noconfirm --needed git nodejs sudo >/dev/null && echo ARCH_OK && pacman --version | head -1'
