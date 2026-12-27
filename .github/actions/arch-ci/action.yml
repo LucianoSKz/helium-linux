@@ -1,0 +1,84 @@
+name: Arch CI phase
+description: Run a Helium Arch Linux package build phase in an Arch container
+
+inputs:
+  mode:
+    description: "prepare, build or package"
+    required: true
+  final:
+    description: "Fail instead of continuing when the build times out"
+    required: false
+    default: "false"
+  build-timeout:
+    description: "Seconds before interrupting autoninja"
+    required: false
+    default: "16200"
+
+outputs:
+  status:
+    description: "running or completed after a build phase"
+    value: ${{ steps.run.outputs.status }}
+
+runs:
+  using: composite
+  steps:
+    - name: Free runner disk space
+      shell: bash
+      run: |
+        sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /usr/lib/jvm \
+          /usr/lib/google-cloud-sdk /usr/lib/dotnet /usr/share/swift \
+          /opt/hostedtoolcache /usr/local/share/boost
+        df -h /
+
+    - name: Add swap
+      if: ${{ inputs.mode == 'build' }}
+      shell: bash
+      run: |
+        if [ ! -f /swapfile ]; then
+          sudo fallocate -l 16G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=16384 status=none
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile >/dev/null
+          sudo swapon /swapfile || echo "swapon failed; continuing without extra swap"
+        fi
+        free -h
+
+    - name: Download build cache
+      if: ${{ inputs.mode != 'prepare' }}
+      uses: actions/download-artifact@v4
+      with:
+        name: build-cache-x86_64
+        path: .github/cache
+
+    - name: Import build cache
+      if: ${{ inputs.mode != 'prepare' }}
+      shell: bash
+      run: |
+        zstd -d -c .github/cache/build-cache-x86_64.tar.zst | tar -xf - -C .
+        rm -f .github/cache/build-cache-x86_64.tar.zst
+
+    - name: Run ${{ inputs.mode }}
+      id: run
+      shell: bash
+      env:
+        _mode: ${{ inputs.mode }}
+        _final: ${{ inputs.final }}
+        ARCH: x86_64
+        BUILD_TIMEOUT: ${{ inputs.build-timeout }}
+      run: bash .github/scripts/arch-docker.sh
+
+    - name: Export build cache
+      if: ${{ inputs.mode != 'package' }}
+      shell: bash
+      env:
+        ARCH: x86_64
+      run: bash .github/scripts/export-cache.sh
+
+    - name: Upload build cache
+      if: ${{ inputs.mode != 'package' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-cache-x86_64
+        path: .github/cache/build-cache-x86_64.tar.zst
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 1

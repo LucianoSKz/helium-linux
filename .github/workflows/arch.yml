@@ -1,0 +1,283 @@
+name: Arch package
+
+on:
+  workflow_dispatch:
+    inputs:
+      do-release:
+        description: "Create or update a GitHub release after the build"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arch-package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare build tree
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        with:
+          mode: prepare
+
+  build_part_01:
+    name: Build part 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: prepare
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+
+  build_part_02:
+    name: Build part 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: build_part_01
+    if: needs.build_part_01.outputs.status == 'running'
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+
+  build_part_03:
+    name: Build part 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: build_part_02
+    if: needs.build_part_02.outputs.status == 'running'
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+
+  build_part_04:
+    name: Build part 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: build_part_03
+    if: needs.build_part_03.outputs.status == 'running'
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+
+  build_part_05:
+    name: Build part 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: build_part_04
+    if: needs.build_part_04.outputs.status == 'running'
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+
+  build_part_06:
+    name: Build part 6
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: build_part_05
+    if: needs.build_part_05.outputs.status == 'running'
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+
+  build_part_07:
+    name: Build part 7
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: build_part_06
+    if: needs.build_part_06.outputs.status == 'running'
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+
+  build_part_08:
+    name: Build part 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: build_part_07
+    if: needs.build_part_07.outputs.status == 'running'
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+
+  build_part_09:
+    name: Build part 9
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: build_part_08
+    if: needs.build_part_08.outputs.status == 'running'
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+
+  build_part_10:
+    name: Build part 10
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    needs: build_part_09
+    if: needs.build_part_09.outputs.status == 'running'
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        id: build
+        with:
+          mode: build
+          final: "true"
+
+  package:
+    name: Package Arch Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    needs: [build_part_01, build_part_02, build_part_03, build_part_04, build_part_05, build_part_06, build_part_07, build_part_08, build_part_09, build_part_10]
+    if: >-
+      ${{ !cancelled() && !failure() &&
+      (needs.build_part_01.outputs.status == 'completed' ||
+       needs.build_part_02.outputs.status == 'completed' ||
+       needs.build_part_03.outputs.status == 'completed' ||
+       needs.build_part_04.outputs.status == 'completed' ||
+       needs.build_part_05.outputs.status == 'completed' ||
+       needs.build_part_06.outputs.status == 'completed' ||
+       needs.build_part_07.outputs.status == 'completed' ||
+       needs.build_part_08.outputs.status == 'completed' ||
+       needs.build_part_09.outputs.status == 'completed' ||
+       needs.build_part_10.outputs.status == 'completed') }}
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/arch-ci
+        with:
+          mode: package
+      - name: Collect package
+        id: meta
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(helium-browser-*.pkg.tar.zst)
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "expected one package, found: ${files[*]}" >&2
+            exit 1
+          fi
+          file="${files[0]}"
+          version="${file#helium-browser-}"
+          version="${version%-x86_64.pkg.tar.zst}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          sha256sum "$file" > "$file.sha256"
+          cat "$file.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: helium-browser-arch
+          path: |
+            helium-browser-*.pkg.tar.zst
+            helium-browser-*.pkg.tar.zst.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Release package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: package
+    if: ${{ !cancelled() && !failure() && (github.event_name == 'push' || inputs.do-release) }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: helium-browser-arch
+          path: dist
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', needs.package.outputs.version) }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          ls -lh dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" \
+              --title "Helium Browser $TAG (Arch Linux x86_64)" \
+              --notes "Arch Linux/CachyOS source package of Helium Browser $VERSION (PGO + ThinLTO)."
+          fi
