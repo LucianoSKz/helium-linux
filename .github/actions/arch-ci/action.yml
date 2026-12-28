@@ -12,7 +12,7 @@ inputs:
   build-timeout:
     description: "Seconds before interrupting autoninja"
     required: false
-    default: "16200"
+    default: "18600"
   cache-run-id:
     description: "Workflow run ID to download the build cache from"
     required: false
@@ -38,11 +38,11 @@ runs:
       if: ${{ inputs.mode == 'build' }}
       shell: bash
       run: |
-        if [ ! -f /swapfile ]; then
-          sudo fallocate -l 16G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=16384 status=none
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile >/dev/null
-          sudo swapon /swapfile || echo "swapon failed; continuing without extra swap"
+        if [ ! -f /swapfile16 ]; then
+          sudo fallocate -l 16G /swapfile16 || sudo dd if=/dev/zero of=/swapfile16 bs=1M count=16384 status=none
+          sudo chmod 600 /swapfile16
+          sudo mkswap /swapfile16 >/dev/null
+          sudo swapon /swapfile16 || echo "swapon failed; continuing without extra swap"
         fi
         free -h
 

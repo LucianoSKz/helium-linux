@@ -28,7 +28,7 @@ jobs:
     name: Prepare build tree
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.resume-run-id == '' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs['resume-run-id'] == '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: prepare
-    if: ${{ !cancelled() && !failure() && (inputs.resume-run-id != '' || needs.prepare.result == 'success') }}
+    if: ${{ !cancelled() && !failure() && (inputs['resume-run-id'] != '' || needs.prepare.result == 'success') }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -53,7 +53,7 @@ jobs:
         id: build
         with:
           mode: build
-          cache-run-id: ${{ inputs.resume-run-id }}
+          cache-run-id: ${{ inputs['resume-run-id'] }}
 
   build_part_02:
     name: Build part 2
@@ -265,7 +265,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: package
-    if: ${{ !cancelled() && !failure() && (github.event_name == 'push' || inputs.do-release) }}
+    if: ${{ !cancelled() && !failure() && (github.event_name == 'push' || inputs['do-release']) }}
     permissions:
       contents: write
       actions: read

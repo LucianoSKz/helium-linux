@@ -27,6 +27,11 @@ build)
     export SISO_PATH="${_src_dir}/third_party/siso/cipd/siso"
     _timeout="${BUILD_TIMEOUT:-15300}"
 
+    python3 "$_repo/.github/scripts/siso-mtime-rescue.py" \
+        --out "${_src_dir}/out/Default" \
+        --siso "${SISO_PATH}" \
+        --writable "${_src_dir}"
+
     set +e
     timeout -k 5m -s INT "${_timeout}s" \
         "${_src_dir}/third_party/depot_tools/autoninja.py" \
