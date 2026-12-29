@@ -57,7 +57,10 @@ jobs:
             ./third_party/siso/cipd/siso -version || true
             timeout -k 5 -s INT 120 python3 /repo/.github/scripts/siso-mtime-rescue.py --out /repo/build/src/out/Default --siso /repo/build/src/third_party/siso/cipd/siso --writable /repo/build/src > /repo/.github/rescue.log 2>&1 || { cat /repo/.github/rescue.log; exit 1; }
             cat /repo/.github/rescue.log
-            timeout -k 5 -s INT 90 ./third_party/siso/cipd/siso -alsologtostderr -stderrthreshold=INFO -v 1 ninja -C out/Default -n -deps_log=.siso_deps chrome chromedriver > /repo/.github/dryrun.out 2> /repo/.github/dryrun.err || echo "dryrun rc=$?"
+            python3 /repo/.github/scripts/siso-deps-rescue.py --deps out/Default/.siso_deps --out-dir out/Default --dry-run
+            python3 /repo/.github/scripts/siso-deps-rescue.py --deps out/Default/.siso_deps --out-dir out/Default
+            python3 /repo/.github/scripts/siso-deps-rescue.py --deps out/Default/.siso_deps --out-dir out/Default --dry-run
+            timeout -k 5 -s INT 180 ./third_party/siso/cipd/siso -alsologtostderr -stderrthreshold=WARNING ninja -C out/Default -n -deps_log=.siso_deps chrome chromedriver > /repo/.github/dryrun.out 2> /repo/.github/dryrun.err || echo "dryrun rc=$?"
           '
 
       - name: Summarize dry run

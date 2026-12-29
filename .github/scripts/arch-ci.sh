@@ -32,6 +32,10 @@ build)
         --siso "${SISO_PATH}" \
         --writable "${_src_dir}"
 
+    python3 "$_repo/.github/scripts/siso-deps-rescue.py" \
+        --deps "${_src_dir}/out/Default/.siso_deps" \
+        --out-dir "${_src_dir}/out/Default"
+
     set +e
     timeout -k 5m -s INT "${_timeout}s" \
         "${_src_dir}/third_party/depot_tools/autoninja.py" \
