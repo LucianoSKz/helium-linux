@@ -1,0 +1,113 @@
+name: Diag cache
+
+on:
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: Run with build-cache-x86_64 artifact
+        required: true
+        default: "52325584932"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download cache
+        uses: actions/download-artifact@v4
+        with:
+          name: build-cache-x86_64
+          path: .github/cache
+          run-id: ${{ inputs['run-id'] }}
+          github-token: ${{ github.token }}
+
+      - name: Extract and inspect files
+        shell: bash
+        run: |
+          set -euxo pipefail
+          zstd -d -c .github/cache/build-cache-x86_64.tar.zst | tar -xf - -C .
+          rm -f .github/cache/build-cache-x86_64.tar.zst
+          ls -lh build/src/out/Default/.siso* build/src/out/Default/siso* 2>&1 | head -40
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path('build/src/out/Default/.siso_deps')
+          print('siso_deps exists', p.exists(), 'size', p.stat().st_size if p.exists() else None)
+          if p.exists():
+              with p.open('rb') as f:
+                  print('siso_deps prefix', repr(f.read(64)))
+          q = Path('build/src/out/Default/siso.INFO')
+          print('siso.INFO exists', q.exists(), 'is_symlink', q.is_symlink())
+          if q.is_symlink():
+              print('siso.INFO target', os.readlink(q))
+          PY
+
+      - name: Export state and dry run siso
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo archlinux:base-devel bash -c '
+            set -x
+            cd /repo/build/src
+            ./third_party/siso/cipd/siso -version || true
+            ./third_party/siso/cipd/siso fs export -C out/Default > /repo/.github/state.json 2> /repo/.github/state.err || true
+            wc -c /repo/.github/state.json
+            head -c 300 /repo/.github/state.json; echo
+            head -20 /repo/.github/state.err
+            timeout -k 5 -s INT 150 ./third_party/siso/cipd/siso -logtostderr -stderrthreshold=INFO -v 1 ninja -C out/Default -n -deps_log=.siso_deps chrome chromedriver > /repo/.github/dryrun.log 2>&1 || true
+          '
+
+      - name: Summarize state and dry run
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, os
+          from collections import Counter
+          p = pathlib.Path('.github/state.json')
+          if p.exists() and p.stat().st_size:
+              st = json.loads(p.read_text())
+              entries = st.get('entries', [])
+              print('state keys', list(st.keys()))
+              print('entries', len(entries))
+              if entries:
+                  print('entry keys', sorted(entries[0].keys()))
+                  print('first entry', entries[0])
+              print('kinds', Counter(e.get('kind') for e in entries))
+              ws = pathlib.Path.cwd()
+              right = diff = missing = subsec = 0
+              samples = []
+              for e in entries:
+                  name = e.get('name', '')
+                  local = ws / name.removeprefix('/repo/')
+                  rec = int(e.get('id', {}).get('mod_time', 0))
+                  if rec % 1_000_000_000:
+                      subsec += 1
+                  try:
+                      stt = os.lstat(local)
+                  except FileNotFoundError:
+                      missing += 1
+                      continue
+                  if stt.st_mtime_ns == rec:
+                      right += 1
+                  else:
+                      diff += 1
+                      if len(samples) < 8:
+                          samples.append((name, rec, stt.st_mtime_ns, e.get('kind'), bool(e.get('digest'))))
+              print('mtimes right', right, 'diff', diff, 'missing', missing, 'state_with_subsec', subsec)
+              for s in samples:
+                  print('sample', s)
+          else:
+              print('no state json')
+          PY
+          echo '--- dryrun summary ---'
+          wc -l .github/dryrun.log || true
+          grep -aE 'use new deps_log|legacy deps_log|old local|invalidate|reconcile|depslog|stale-deps|need:|build start|ready|pending|nothing|up-to-date' .github/dryrun.log | head -150 || true
+          echo '--- dryrun head ---'
+          head -60 .github/dryrun.log || true
+          echo '--- explain ---'
+          head -40 build/src/out/Default/siso_explain 2>/dev/null || true
+          echo '--- state.err ---'
+          head -20 .github/state.err 2>/dev/null || true
