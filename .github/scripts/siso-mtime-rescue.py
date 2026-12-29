@@ -14,10 +14,9 @@ import hashlib
 import json
 import os
 import pathlib
+import stat
 import subprocess
 import sys
-
-FILE, SYMLINK = 1, 3
 
 
 def sha256(path):
@@ -37,18 +36,18 @@ def judge(entry, writable):
         return "missing", entry
     if st.st_mtime_ns == recorded:
         return "right", entry
-    kind = entry.get("kind")
-    if kind == SYMLINK:
-        if not os.path.islink(name) or os.readlink(name) != entry.get("target"):
+    if stat.S_ISLNK(st.st_mode):
+        target = entry.get("target")
+        if target is None or os.readlink(name) != target:
             return "changed", entry
-    elif kind == FILE:
+    elif stat.S_ISREG(st.st_mode):
         digest = entry.get("digest")
-        if not digest or not os.path.isfile(name) or os.path.islink(name):
+        if not digest:
             return "changed", entry
         if st.st_size != int(digest.get("size_bytes", -1)) or sha256(name) != digest.get("hash"):
             return "changed", entry
-    else:
-        return "right", entry
+    elif not stat.S_ISDIR(st.st_mode):
+        return "changed", entry
     if any(name.startswith(prefix) for prefix in writable):
         return "restore", entry
     return "patch", entry

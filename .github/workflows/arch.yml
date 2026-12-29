@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: build_part_01
-    if: needs.build_part_01.outputs.status == 'running'
+    if: ${{ !cancelled() && !failure() && needs.build_part_01.outputs.status == 'running' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: build_part_02
-    if: needs.build_part_02.outputs.status == 'running'
+    if: ${{ !cancelled() && !failure() && needs.build_part_02.outputs.status == 'running' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -94,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: build_part_03
-    if: needs.build_part_03.outputs.status == 'running'
+    if: ${{ !cancelled() && !failure() && needs.build_part_03.outputs.status == 'running' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: build_part_04
-    if: needs.build_part_04.outputs.status == 'running'
+    if: ${{ !cancelled() && !failure() && needs.build_part_04.outputs.status == 'running' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -128,7 +128,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: build_part_05
-    if: needs.build_part_05.outputs.status == 'running'
+    if: ${{ !cancelled() && !failure() && needs.build_part_05.outputs.status == 'running' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -145,7 +145,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: build_part_06
-    if: needs.build_part_06.outputs.status == 'running'
+    if: ${{ !cancelled() && !failure() && needs.build_part_06.outputs.status == 'running' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -162,7 +162,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: build_part_07
-    if: needs.build_part_07.outputs.status == 'running'
+    if: ${{ !cancelled() && !failure() && needs.build_part_07.outputs.status == 'running' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -179,7 +179,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: build_part_08
-    if: needs.build_part_08.outputs.status == 'running'
+    if: ${{ !cancelled() && !failure() && needs.build_part_08.outputs.status == 'running' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:
@@ -196,7 +196,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     needs: build_part_09
-    if: needs.build_part_09.outputs.status == 'running'
+    if: ${{ !cancelled() && !failure() && needs.build_part_09.outputs.status == 'running' }}
     outputs:
       status: ${{ steps.build.outputs.status }}
     steps:

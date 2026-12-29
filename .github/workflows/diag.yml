@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
       - name: Download cache
         uses: actions/download-artifact@v4
         with:
@@ -46,68 +47,39 @@ jobs:
               print('siso.INFO target', os.readlink(q))
           PY
 
-      - name: Export state and dry run siso
+      - name: Rescue and dry run siso
         shell: bash
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo archlinux:base-devel bash -c '
             set -x
+            pacman -Sy --noconfirm python >/dev/null
             cd /repo/build/src
             ./third_party/siso/cipd/siso -version || true
-            ./third_party/siso/cipd/siso fs export -C out/Default > /repo/.github/state.json 2> /repo/.github/state.err || true
-            wc -c /repo/.github/state.json
-            head -c 300 /repo/.github/state.json; echo
-            head -20 /repo/.github/state.err
-            timeout -k 5 -s INT 150 ./third_party/siso/cipd/siso -logtostderr -stderrthreshold=INFO -v 1 ninja -C out/Default -n -deps_log=.siso_deps chrome chromedriver > /repo/.github/dryrun.log 2>&1 || true
+            timeout -k 5 -s INT 120 python3 /repo/.github/scripts/siso-mtime-rescue.py --out /repo/build/src/out/Default --siso /repo/build/src/third_party/siso/cipd/siso --writable /repo/build/src > /repo/.github/rescue.log 2>&1 || { cat /repo/.github/rescue.log; exit 1; }
+            cat /repo/.github/rescue.log
+            timeout -k 5 -s INT 90 ./third_party/siso/cipd/siso -alsologtostderr -stderrthreshold=INFO -v 1 ninja -C out/Default -n -deps_log=.siso_deps chrome chromedriver > /repo/.github/dryrun.out 2> /repo/.github/dryrun.err || echo "dryrun rc=$?"
           '
 
-      - name: Summarize state and dry run
+      - name: Summarize dry run
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, pathlib, os
-          from collections import Counter
-          p = pathlib.Path('.github/state.json')
-          if p.exists() and p.stat().st_size:
-              st = json.loads(p.read_text())
-              entries = st.get('entries', [])
-              print('state keys', list(st.keys()))
-              print('entries', len(entries))
-              if entries:
-                  print('entry keys', sorted(entries[0].keys()))
-                  print('first entry', entries[0])
-              print('kinds', Counter(e.get('kind') for e in entries))
-              ws = pathlib.Path.cwd()
-              right = diff = missing = subsec = 0
-              samples = []
-              for e in entries:
-                  name = e.get('name', '')
-                  local = ws / name.removeprefix('/repo/')
-                  rec = int(e.get('id', {}).get('mod_time', 0))
-                  if rec % 1_000_000_000:
-                      subsec += 1
-                  try:
-                      stt = os.lstat(local)
-                  except FileNotFoundError:
-                      missing += 1
-                      continue
-                  if stt.st_mtime_ns == rec:
-                      right += 1
-                  else:
-                      diff += 1
-                      if len(samples) < 8:
-                          samples.append((name, rec, stt.st_mtime_ns, e.get('kind'), bool(e.get('digest'))))
-              print('mtimes right', right, 'diff', diff, 'missing', missing, 'state_with_subsec', subsec)
-              for s in samples:
-                  print('sample', s)
-          else:
-              print('no state json')
+          import pathlib
+          for name in ['dryrun.out', 'dryrun.err']:
+              p = pathlib.Path('.github') / name
+              if not p.exists():
+                  print(name, 'missing')
+                  continue
+              text = p.read_text(errors='replace')
+              lines = text.splitlines()
+              print(name, 'size', p.stat().st_size, 'lines', len(lines),
+                    'clang', text.count('clang'), 'CXX', text.count(' CXX '))
+              print('first 8:', '\n'.join(lines[:8]))
+              print('last 5:', '\n'.join(lines[-5:]))
+          err = pathlib.Path('.github/dryrun.err')
+          text = err.read_text(errors='replace') if err.exists() else ''
+          for term in ['fallback to legacy', 'use legacy deps_log', 'use new deps_log', 'depslog ', 'STALE', 'VALID', 'stale-deps', 'need:', 'build start', 'old local', 'invalidate', 'reconcile', 'nothing to do', 'up-to-date']:
+              print(f'{term!r}:', text.count(term))
           PY
-          echo '--- dryrun summary ---'
-          wc -l .github/dryrun.log || true
-          grep -aE 'use new deps_log|legacy deps_log|old local|invalidate|reconcile|depslog|stale-deps|need:|build start|ready|pending|nothing|up-to-date' .github/dryrun.log | head -150 || true
-          echo '--- dryrun head ---'
-          head -60 .github/dryrun.log || true
-          echo '--- explain ---'
-          head -40 build/src/out/Default/siso_explain 2>/dev/null || true
-          echo '--- state.err ---'
-          head -20 .github/state.err 2>/dev/null || true
+          echo '--- log samples ---'
+          grep -aE 'fallback to legacy|use legacy deps_log|use new deps_log|depslog |stale-deps|build start|old local|invalidate|reconcile|need:' .github/dryrun.err 2>/dev/null | head -60 || true
