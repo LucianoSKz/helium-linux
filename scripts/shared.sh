@@ -79,6 +79,15 @@ apply_patches() {
     fi
 }
 
+apply_local_patches() {
+    local _target="${_src_dir}/ui/ozone/common/native_pixmap_egl_binding.cc"
+    if grep -q 'base::bit_cast<EGLint>(static_cast<uint32_t>(modifier))' "$_target"; then
+        return 0
+    fi
+    patch -p1 -d "${_src_dir}" --forward --no-backup-if-mismatch \
+        < "${_root_dir}/.github/patches/chromium-linux-dma-buf-modifier-bits.patch"
+}
+
 apply_domsub() {
     if [ ! -f "${_src_dir}/.domsub.stamp" ]; then
         "${_main_repo}/utils/domain_substitution.py" apply -r "${_main_repo}/domain_regex.list" -f "${_main_repo}/domain_substitution.list" "${_src_dir}"

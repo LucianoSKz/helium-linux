@@ -13,6 +13,7 @@ case "${CI_MODE:?}" in
 prepare)
     fetch_sources false true
     apply_patches
+    apply_local_patches
     apply_domsub
     helium_substitution
     helium_apply_translations
@@ -26,6 +27,8 @@ build)
     cd "$_src_dir"
     export SISO_PATH="${_src_dir}/third_party/siso/cipd/siso"
     _timeout="${BUILD_TIMEOUT:-15300}"
+
+    apply_local_patches
 
     python3 "$_repo/.github/scripts/siso-mtime-rescue.py" \
         --out "${_src_dir}/out/Default" \

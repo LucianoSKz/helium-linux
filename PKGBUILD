@@ -2,7 +2,7 @@
 
 pkgname=helium-browser
 pkgver=0.23.4.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Private, fast, and honest web browser based on Chromium (Arch/CachyOS source build)"
 arch=('x86_64')
 url="https://github.com/imputnet/helium-linux"
